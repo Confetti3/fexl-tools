@@ -1,8 +1,8 @@
 #include "input/Pad.hxx"
 
+#include "Detour.hxx"
+#include "game/Addresses.hxx"
 #include "game/Battle.hxx"
-#include "game/Build.hxx"
-#include "game/Hooks.hxx"
 
 #include <windows.h>
 #include <Xinput.h>
@@ -83,8 +83,8 @@ DWORD WINAPI GameGetState(DWORD user, XINPUT_STATE* state) {
 }  // namespace
 
 bool InstallPad() {
-  return game::HookGameFunction("XInputGetState call", game::rva::XInputGetState, game::XInputGetStatePrologue,
-                                reinterpret_cast<void*>(&GameGetState), reinterpret_cast<void**>(&o_getState));
+  return HookFunction("XInputGetState call", reinterpret_cast<void*>(game::GameAddresses().xinputGetState),
+                      reinterpret_cast<void*>(&GameGetState), reinterpret_cast<void**>(&o_getState));
 }
 
 PadState CurrentPad() {

@@ -1,6 +1,6 @@
 #include "game/Battle.hxx"
 
-#include "game/Build.hxx"
+#include "game/Addresses.hxx"
 #include "game/Memory.hxx"
 
 #include <atomic>
@@ -36,12 +36,19 @@ constexpr uint32_t StrikeLayer = 1, ThrowLayer = 2;
 constexpr uint64_t HitFreezeFlag = 0x100;
 constexpr int32_t AirPose = 3;
 
+// Battle kinds (the game's battle manager picks the battle class by it): 2 is Training,
+// measured. The trainer works in Training only, so nothing of it can show, or change anything,
+// in an online match.
+constexpr int32_t TrainingBattle = 2;
+
+constexpr uintptr_t CameraEye = 0x190;  // in the battle camera: its eye, 3 floats
+
 // The battle frame (count + 1) on which each side's throw was last tested; 0 for none.
 std::atomic<uint64_t> s_catchTested[2];
 
 uint64_t BattleFrames() {
   uint64_t frames = 0;
-  Read(Exe() + rva::BattleFrameCount, frames);
+  Read(GameAddresses().battleFrameCount, frames);
   return frames;
 }
 
@@ -104,8 +111,8 @@ void ReadAttackSpheres(uintptr_t p, uintptr_t hit, bool tested, SphereList<N>& o
     if (!Pointer(hit + 0x28 + 8 * uintptr_t(i), record) || !ReadSphereRecord(record, local, radius) ||
         !Read(record + 0x14, bone) || bone > 255)
       return;
-    if (!Read(Exe() + rva::BoneMapA + 4 * uintptr_t(bone), a) || a < 0 || a > 255 ||
-        !Read(Exe() + rva::BoneMapB + 4 * uintptr_t(a), b) || b < 0 || b > 1023 ||
+    if (!Read(GameAddresses().boneMapA + 4 * uintptr_t(bone), a) || a < 0 || a > 255 ||
+        !Read(GameAddresses().boneMapB + 4 * uintptr_t(a), b) || b < 0 || b > 1023 ||
         !ReadBytes(matrices + 48 * uintptr_t(b), m, sizeof(m)))
       return;
     const Sphere sphere{Transform(m, local), radius, tested};
@@ -141,7 +148,7 @@ void Keep(SphereList<N>& list, const Sphere& sphere) {
 
 bool InTraining() {
   int32_t kind = -1;
-  return Read(Exe() + rva::BattleKind, kind) && kind == TrainingBattle;
+  return Read(GameAddresses().battleKind, kind) && kind == TrainingBattle;
 }
 
 bool ReadBattleFrame(BattleFrame& frame) {
@@ -149,12 +156,12 @@ bool ReadBattleFrame(BattleFrame& frame) {
   uintptr_t players[2] = {}, hits[2] = {};
   frame.number = BattleFrames();
   for (int side = 0; side < 2; ++side) {
-    if (!Pointer(Exe() + rva::PlayerTable + 8 * uintptr_t(side), players[side]) ||
+    if (!Pointer(GameAddresses().playerTable + 8 * uintptr_t(side), players[side]) ||
         !ReadFighter(players[side], frame.fighters[side], hits[side]))
       return false;
   }
   for (int side = 0; side < 2; ++side) {
-    ReadHitObjects(Exe() + rva::HurtLists + 0x40 * uintptr_t(side), [&](uint32_t layer, const Sphere& sphere) {
+    ReadHitObjects(GameAddresses().hurtLists + 0x40 * uintptr_t(side), [&](uint32_t layer, const Sphere& sphere) {
       if (layer & StrikeLayer) Keep(frame.strikeHurt[side], sphere);
       if (layer & ThrowLayer) Keep(frame.throwHurt[side], sphere);
     });
@@ -162,13 +169,13 @@ bool ReadBattleFrame(BattleFrame& frame) {
     const auto& attack = frame.fighters[side].attack;
     if (attack && (attack->live || attack->upcoming)) ReadAttackSpheres(players[side], hits[side], attack->live, frame.attack[side]);
   }
-  ReadHitObjects(Exe() + rva::ShellList, [&](uint32_t, const Sphere& sphere) { Keep(frame.shells, sphere); });
+  ReadHitObjects(GameAddresses().shellList, [&](uint32_t, const Sphere& sphere) { Keep(frame.shells, sphere); });
   return true;
 }
 
 void NoteCatchTest(const void* player) {
   uintptr_t players[2] = {};
-  if (!Read(Exe() + rva::PlayerTable, players)) return;
+  if (!Read(GameAddresses().playerTable, players)) return;
   for (int side = 0; side < 2; ++side)
     if (players[side] == reinterpret_cast<uintptr_t>(player)) s_catchTested[side].store(BattleFrames() + 1);
 }
@@ -184,14 +191,14 @@ void ForgetThrowTests() {
 BattleIdentity ReadBattleIdentity(const void* battle) {
   BattleIdentity id;
   id.battle = battle;
-  Read(Exe() + rva::PlayerTable, id.players);
+  Read(GameAddresses().playerTable, id.players);
   id.frames = BattleFrames();
   return id;
 }
 
 bool ReadCameraEye(Vec3& eye) {
   float xyz[3] = {};
-  if (!ReadBytes(Exe() + rva::CameraEye, xyz, sizeof(xyz))) return false;
+  if (!ReadBytes(GameAddresses().camera + CameraEye, xyz, sizeof(xyz))) return false;
   eye = Vec3{xyz[0], xyz[1], xyz[2]};
   return true;
 }

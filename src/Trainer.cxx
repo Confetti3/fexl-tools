@@ -5,8 +5,7 @@
 #include "Playback.hxx"
 #include "Settings.hxx"
 #include "game/Battle.hxx"
-#include "game/Build.hxx"
-#include "game/Hooks.hxx"
+#include "game/Addresses.hxx"
 #include "game/MeterSample.hxx"
 #include "scene/HitboxScene.hxx"
 
@@ -202,12 +201,13 @@ uint64_t __fastcall CatchTest(void* player, float x, float y, float range, int t
 bool InstallTrainer() {
   // All or none: a tick hook without the hit check would hold Training frames for a trainer
   // that shows nothing, and without the catch test throws would show no active frames.
-  if (game::HookGameFunction("hit check", game::rva::HitCheck, game::HitCheckPrologue, reinterpret_cast<void*>(&HitCheck),
-                             reinterpret_cast<void**>(&o_hitCheck)) &&
-      game::HookGameFunction("battle tick", game::rva::BattleTick, game::BattleTickPrologue,
-                             reinterpret_cast<void*>(&BattleTick), reinterpret_cast<void**>(&o_battleTick)) &&
-      game::HookGameFunction("catch test", game::rva::CatchTest, game::CatchTestPrologue, reinterpret_cast<void*>(&CatchTest),
-                             reinterpret_cast<void**>(&o_catchTest)))
+  const game::Addresses& at = game::GameAddresses();
+  if (HookFunction("hit check", reinterpret_cast<void*>(at.hitCheck), reinterpret_cast<void*>(&HitCheck),
+                   reinterpret_cast<void**>(&o_hitCheck)) &&
+      HookFunction("battle tick", reinterpret_cast<void*>(at.battleTick), reinterpret_cast<void*>(&BattleTick),
+                   reinterpret_cast<void**>(&o_battleTick)) &&
+      HookFunction("catch test", reinterpret_cast<void*>(at.catchTest), reinterpret_cast<void*>(&CatchTest),
+                   reinterpret_cast<void**>(&o_catchTest)))
     return true;
   UnhookAll();
   return false;

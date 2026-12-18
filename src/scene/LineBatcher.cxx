@@ -1,7 +1,7 @@
 #include "scene/LineBatcher.hxx"
 
 #include "Log.hxx"
-#include "game/Build.hxx"
+#include "game/Addresses.hxx"
 #include "game/Memory.hxx"
 
 #include <algorithm>
@@ -55,7 +55,7 @@ using ReallocFn = void*(__fastcall*)(void*, size_t, uint32_t);
 using MarkDirtyFn = void(__fastcall*)(void*);
 
 void* EngineRealloc(void* p, size_t size) {
-  return reinterpret_cast<ReallocFn>(game::Exe() + game::rva::Realloc)(p, size, 0);
+  return reinterpret_cast<ReallocFn>(game::GameAddresses().realloc)(p, size, 0);
 }
 
 bool Sane(const TArrayRaw& a) { return a.num >= 0 && a.max >= a.num && a.max <= SaneCount && (a.max == 0 || a.data); }
@@ -97,8 +97,8 @@ uint32_t PackedColour(const Colour& c) {
 uintptr_t Batcher(Layer layer) {
   uintptr_t world = 0, batcher = 0, cls = 0, expected = 0;
   const uintptr_t slot = layer == Layer::Foreground ? ForegroundBatcher : WorldBatcher;
-  if (!game::Pointer(game::Exe() + game::rva::GWorld, world) || !game::Pointer(world + slot, batcher)) return 0;
-  if (!game::Read(batcher + 0x10, cls) || !game::Read(game::Exe() + game::rva::LineBatchClass, expected) || !cls ||
+  if (!game::Pointer(game::GameAddresses().gWorld, world) || !game::Pointer(world + slot, batcher)) return 0;
+  if (!game::Read(batcher + 0x10, cls) || !game::Read(game::GameAddresses().lineBatchClass, expected) || !cls ||
       cls != expected)
     return 0;
   return batcher;
@@ -164,7 +164,7 @@ bool Write(Owned& owned, uintptr_t batcher, const SceneBatch& batch, uint8_t dep
   const bool meshesWritten = Assign(meshes, slots) && game::WriteBytes(batcher + MeshesOffset, &meshes, sizeof(meshes));
   if (linesWritten) owned.lines = lines.num;
   if (meshesWritten) owned.meshes = meshes.num;
-  reinterpret_cast<MarkDirtyFn>(game::Exe() + game::rva::MarkRenderStateDirty)(reinterpret_cast<void*>(batcher));
+  reinterpret_cast<MarkDirtyFn>(game::GameAddresses().markRenderStateDirty)(reinterpret_cast<void*>(batcher));
   return linesWritten && meshesWritten;
 }
 
@@ -207,7 +207,7 @@ bool MeshesAvailable() {
   static std::atomic<bool> loaded{false};
   if (loaded.load()) return true;
   uintptr_t engine = 0, material = 0;
-  if (game::Pointer(game::Exe() + game::rva::GEngine, engine) && game::Pointer(engine + EngineDebugMeshMaterial, material))
+  if (game::Pointer(game::GameAddresses().gEngine, engine) && game::Pointer(engine + EngineDebugMeshMaterial, material))
     loaded.store(true);
   return loaded.load();
 }

@@ -47,7 +47,7 @@ Each cell is one frame (1/60 s). A bar starts when either fighter commits and en
 
 ## Compatibility and safety
 
-- Made for the Steam version **1.6.0** (build 26967029). On any other version the mod stays off and says so in its log.
+- Works with the Steam version **1.6.0** and later (checked on 1.6.1, build 27076061). The mod finds what it reads in the game's code when the game starts, so an update that leaves that code alone needs no new mod. If an update changes it, the mod stays off and its log names what it could not find.
 - The game ships no anti-cheat. Even so, the mod checks the game's own mode on every frame and does nothing outside Training.
 - It never changes the fight itself. In Training it draws over it, and holds or slows it only when you ask.
 - On a scaled display (for example 150 %), the game is shown at the screen's real resolution, so its resolution list is no longer capped.
@@ -63,6 +63,8 @@ FEXL_DEPS=/path/to/deps ./build.sh
 ```
 
 `FEXL_DEPS` is an x64-windows build of [Dear ImGui](https://github.com/ocornut/imgui) (with its Win32 and DirectX 11 backends) and [MinHook](https://github.com/TsudaKageyu/minhook): `include/` and `lib/` with `imgui.lib` and `minhook.x64.lib`. A vcpkg `x64-windows` tree works. `CLANG_CL` and `LLD_LINK` choose the compiler and linker (`clang-cl` and `lld-link` on PATH by default). On Linux, cross-building also needs the Windows SDK and MSVC libraries, for example via [xwin](https://github.com/Jake-Shadle/xwin). The DLL is written to `build/dinput8.dll`.
+
+The build also makes `build/check-addresses.exe`, which runs the mod's own search of the game's code on an exe file and lists what it finds. Run it on a new game version's `EXF-Win64-Shipping.exe` to see whether the mod works there before starting the game.
 
 ## License
 

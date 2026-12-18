@@ -6,8 +6,8 @@
 #include "Log.hxx"
 #include "Settings.hxx"
 #include "Trainer.hxx"
+#include "game/Addresses.hxx"
 #include "game/Battle.hxx"
-#include "game/Build.hxx"
 #include "game/Memory.hxx"
 #include "input/Pad.hxx"
 #include "overlay/Host.hxx"
@@ -32,10 +32,13 @@ std::wstring BesideDll(const wchar_t* name) {
 DWORD WINAPI Start(void*) {
   using namespace fexl;
   OpenLog(BesideDll(L"fexl_trainer.log").c_str());
-  Log("FEXL Training Tools 0.8");
+  Log("FEXL Training Tools 0.9");
   Log("display: %s", IsProcessDPIAware() ? "DPI-aware, real pixels" : "scaled by Windows");
-  if (!game::IsSupportedBuild()) {
-    Log("this game build is not the supported one; the trainer stays off");
+  const game::AddressSearch& search = game::GameAddressSearch();
+  if (!search.Found()) {
+    for (const game::Lookup& lookup : search.lookups)
+      if (lookup.matches != 1) Log("game code: %s %s", lookup.what, lookup.matches ? "found more than once" : "not found");
+    Log("this game build changed code the trainer reads; it stays off");
     return 0;
   }
   if (!game::ReadsFaultSafely()) {
@@ -84,8 +87,9 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     // on a scaled display Windows gives it a smaller desktop (3440x1440 at 150 % shows as
     // 2293x960) and its resolution list stops short. The game's import table loads this DLL
     // before the game's own code runs, so marking the process aware here comes before the game
-    // makes its window, and it sees the display's real pixels. Only for the supported build.
-    if (fexl::game::IsSupportedBuild()) SetProcessDPIAware();
+    // makes its window, and it sees the display's real pixels. Only for a build the trainer
+    // knows, which the address search (made here, once) decides.
+    if (fexl::game::GameAddressSearch().Found()) SetProcessDPIAware();
     if (HANDLE thread = CreateThread(nullptr, 0, Start, nullptr, 0, nullptr)) CloseHandle(thread);
   }
   return TRUE;
